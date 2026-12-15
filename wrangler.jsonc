@@ -1,0 +1,17 @@
+{
+	"name": "cbcpoint-admin",
+	"compatibility_date": "2025-05-01",
+	"main": "server/index.ts",
+	"assets": {
+		"directory": "./dist",
+		"not_found_handling": "single-page-application",
+	},
+	"observability": {
+		"enabled": true
+	},
+	"vars": {
+		"ENVIRONMENT": "production",
+		"FIRESTORE_DATABASE_ID": "(default)",
+		"DOMAINS_API_BASE_URL": "https://domains.cbcpoint.co.ke"
+	}
+}

@@ -1,0 +1,92 @@
+import { FirestoreRest } from './firestore.ts';
+
+export interface AdminEnv {
+  FIRESTORE_PROJECT_ID: string;
+  FIRESTORE_DATABASE_ID?: string;
+  GOOGLE_SERVICE_ACCOUNT_JSON: string;
+  CBC_JWT_SECRET: string;
+  PLATFORM_ADMIN_TOKEN?: string;
+  DOMAINS_API_BASE_URL?: string;
+  CORE_API_BASE_URL?: string;
+}
+
+export interface AdminIdentity {
+  userId: string;
+  isPlatformAdmin: boolean;
+}
+
+function fromBase64Url(input: string): Uint8Array<ArrayBuffer> {
+  const padded = input.replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(padded);
+  const out = new Uint8Array(new ArrayBuffer(bin.length));
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function verifyCoreJwt(token: string, secret: string): Promise<{ sub: string } | null> {
+  try {
+    const [headerB64, bodyB64, sigB64] = token.split('.');
+    if (!headerB64 || !bodyB64 || !sigB64) return null;
+    const key = await crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode(secret),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['verify'],
+    );
+    const valid = await crypto.subtle.verify(
+      'HMAC',
+      key,
+      fromBase64Url(sigB64),
+      new TextEncoder().encode(`${headerB64}.${bodyB64}`),
+    );
+    if (!valid) return null;
+    const payload = JSON.parse(new TextDecoder().decode(fromBase64Url(bodyB64))) as {
+      sub?: string;
+      exp?: number;
+    };
+    if (!payload.sub || (payload.exp ?? 0) * 1000 <= Date.now()) return null;
+    return { sub: payload.sub };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Platform-owner gate: the shared CBCPoint login token plus `isPlatformAdmin`
+ * on the user record — or the break-glass platform token.
+ */
+export async function requirePlatformAdmin(request: Request, env: AdminEnv): Promise<AdminIdentity> {
+  const header = request.headers.get('authorization') ?? '';
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  if (!token) throw serviceError(401, 'UNAUTHORIZED', 'Missing bearer token');
+  if (env.PLATFORM_ADMIN_TOKEN && token === env.PLATFORM_ADMIN_TOKEN) {
+    return { userId: 'platform-token', isPlatformAdmin: true };
+  }
+  const payload = await verifyCoreJwt(token, env.CBC_JWT_SECRET);
+  if (!payload) throw serviceError(401, 'UNAUTHORIZED', 'Invalid or expired session');
+  const db = new FirestoreRest(env.FIRESTORE_PROJECT_ID, env.FIRESTORE_DATABASE_ID ?? '(default)', env.GOOGLE_SERVICE_ACCOUNT_JSON);
+  const user = await db.getDocument('users', payload.sub);
+  if (!user || user.isPlatformAdmin !== true) {
+    throw serviceError(403, 'FORBIDDEN', 'Platform administrator access required');
+  }
+  return { userId: payload.sub, isPlatformAdmin: true };
+}
+
+export function serviceError(status: number, code: string, message: string): Error & { status: number; code: string } {
+  const err = new Error(message) as Error & { status: number; code: string };
+  err.status = status;
+  err.code = code;
+  return err;
+}
+
+export function json(data: unknown, message = 'OK', status = 200, meta: Record<string, unknown> = {}): Response {
+  return Response.json({ success: true, message, data, meta }, { status });
+}
+
+export function jsonError(err: unknown): Response {
+  const status = (err as { status?: number }).status ?? 500;
+  const code = (err as { code?: string }).code ?? 'INTERNAL_ERROR';
+  const message = err instanceof Error ? err.message : 'Request failed';
+  return Response.json({ success: false, message, error: { code, details: [] } }, { status });
+}
