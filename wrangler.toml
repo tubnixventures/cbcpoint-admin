@@ -1,6 +1,0 @@
-name = "cbcpoint-admin"
-main = "server/index.ts"
-compatibility_date = "2026-01-05"
-
-[vars]
-FIRESTORE_DATABASE_ID = "(default)"

@@ -18,8 +18,9 @@ npm run type-check
 npm run build && npx wrangler deploy
 ```
 
-Set the same `FIRESTORE_PROJECT_ID` (and service account for that project) as
-the core and infrastructure backends. `CBC_JWT_SECRET` must equal the core
+Set the same `FIRESTORE_PROJECT_ID`, `FIRESTORE_DATABASE_ID=cbcpoint`, and
+`GOOGLE_SERVICE_ACCOUNT_JSON` as the core and infrastructure backends.
+`JWT_SECRET` must equal the core
 backend's `JWT_SECRET` so platform-owner logins verify.
 
 ## API (`server/`, zero dependencies)

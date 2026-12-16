@@ -11,7 +11,8 @@
 	},
 	"vars": {
 		"ENVIRONMENT": "production",
-		"FIRESTORE_DATABASE_ID": "(default)",
-		"DOMAINS_API_BASE_URL": "https://domains.cbcpoint.co.ke"
+		"FIRESTORE_DATABASE_ID": "cbcpoint",
+		"DOMAINS_API_BASE_URL": "https://cbcpoint-infrastructure-api.tubnixventures.workers.dev",
+		"CORE_API_BASE_URL": "https://cbcpoint.tubnixventures.workers.dev"
 	}
 }

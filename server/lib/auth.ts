@@ -4,7 +4,7 @@ export interface AdminEnv {
   FIRESTORE_PROJECT_ID: string;
   FIRESTORE_DATABASE_ID?: string;
   GOOGLE_SERVICE_ACCOUNT_JSON: string;
-  CBC_JWT_SECRET: string;
+  JWT_SECRET: string;
   PLATFORM_ADMIN_TOKEN?: string;
   DOMAINS_API_BASE_URL?: string;
   CORE_API_BASE_URL?: string;
@@ -63,9 +63,9 @@ export async function requirePlatformAdmin(request: Request, env: AdminEnv): Pro
   if (env.PLATFORM_ADMIN_TOKEN && token === env.PLATFORM_ADMIN_TOKEN) {
     return { userId: 'platform-token', isPlatformAdmin: true };
   }
-  const payload = await verifyCoreJwt(token, env.CBC_JWT_SECRET);
+  const payload = await verifyCoreJwt(token, env.JWT_SECRET);
   if (!payload) throw serviceError(401, 'UNAUTHORIZED', 'Invalid or expired session');
-  const db = new FirestoreRest(env.FIRESTORE_PROJECT_ID, env.FIRESTORE_DATABASE_ID ?? '(default)', env.GOOGLE_SERVICE_ACCOUNT_JSON);
+  const db = new FirestoreRest(env.FIRESTORE_PROJECT_ID, env.FIRESTORE_DATABASE_ID ?? 'cbcpoint', env.GOOGLE_SERVICE_ACCOUNT_JSON);
   const user = await db.getDocument('users', payload.sub);
   if (!user || user.isPlatformAdmin !== true) {
     throw serviceError(403, 'FORBIDDEN', 'Platform administrator access required');

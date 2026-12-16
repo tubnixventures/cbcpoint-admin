@@ -12,7 +12,7 @@ function db(env: AdminEnv): FirestoreRest {
   if (!env.FIRESTORE_PROJECT_ID || !env.GOOGLE_SERVICE_ACCOUNT_JSON) {
     throw serviceError(500, 'MISCONFIGURED', 'Firestore credentials are not configured');
   }
-  return new FirestoreRest(env.FIRESTORE_PROJECT_ID, env.FIRESTORE_DATABASE_ID ?? '(default)', env.GOOGLE_SERVICE_ACCOUNT_JSON);
+  return new FirestoreRest(env.FIRESTORE_PROJECT_ID, env.FIRESTORE_DATABASE_ID ?? 'cbcpoint', env.GOOGLE_SERVICE_ACCOUNT_JSON);
 }
 
 function randomId(prefix: string): string {
@@ -95,7 +95,7 @@ async function handleEmailUsage(request: Request, env: AdminEnv): Promise<Respon
   const catalog = await store.listDocuments('pricingCatalog', 200);
   const priceOf = (code: string) => {
     const item = catalog.find((c) => String(c.serviceCode) === code);
-    return { sellingPrice: Number(item?.sellingPrice ?? 0), currency: String(item?.customerCurrency ?? 'USD') };
+    return { sellingPrice: Number(item?.sellingPrice ?? 0), currency: String(item?.customerCurrency ?? 'KES') };
   };
   const rows: Array<Record<string, unknown>> = usage.map((u) => {
     const price = priceOf(String(u.serviceCode));
@@ -106,7 +106,7 @@ async function handleEmailUsage(request: Request, env: AdminEnv): Promise<Respon
     sent: 0,
     received: 0,
     charge: 0,
-    currency: String(rows[0]?.currency ?? 'USD'),
+    currency: String(rows[0]?.currency ?? 'KES'),
   };
   for (const r of rows) {
     if (r.serviceCode === 'EMAIL_SENDING') totals.sent += Number(r.chargeableQuantity ?? 0);
