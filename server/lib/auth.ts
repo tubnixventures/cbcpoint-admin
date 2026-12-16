@@ -1,9 +1,20 @@
 import { FirestoreRest } from './firestore.ts';
+import { mockStore, type DocumentStore } from './mockStore.ts';
 
 export interface AdminEnv {
+  ENVIRONMENT?: string;
   FIRESTORE_PROJECT_ID: string;
   FIRESTORE_DATABASE_ID?: string;
+  FIRESTORE_CLIENT_EMAIL?: string;
+  FIRESTORE_CLIENT_ID?: string;
+  FIRESTORE_PRIVATE_KEY_ID?: string;
+  FIRESTORE_TOKEN_URI?: string;
+  FIRESTORE_AUTH_URI?: string;
+  FIRESTORE_AUTH_PROVIDER_X509_CERT_URL?: string;
+  FIRESTORE_CLIENT_X509_CERT_URL?: string;
+  FIRESTORE_UNIVERSE_DOMAIN?: string;
   GOOGLE_SERVICE_ACCOUNT_JSON: string;
+  GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY?: string;
   CBC_JWT_SECRET: string;
   PLATFORM_ADMIN_TOKEN?: string;
   DOMAINS_API_BASE_URL?: string;
@@ -13,6 +24,43 @@ export interface AdminEnv {
 export interface AdminIdentity {
   userId: string;
   isPlatformAdmin: boolean;
+}
+
+export function getStore(env: AdminEnv): DocumentStore {
+  if (env.FIRESTORE_PROJECT_ID && env.GOOGLE_SERVICE_ACCOUNT_JSON) {
+    return new FirestoreRest(env.FIRESTORE_PROJECT_ID, env.FIRESTORE_DATABASE_ID ?? '(default)', env.GOOGLE_SERVICE_ACCOUNT_JSON);
+  }
+  if (env.FIRESTORE_PROJECT_ID && env.FIRESTORE_CLIENT_EMAIL && env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY) {
+    const saJson = JSON.stringify({
+      client_email: env.FIRESTORE_CLIENT_EMAIL,
+      private_key: env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY.replace(/\\n/g, '\n'),
+      token_uri: env.FIRESTORE_TOKEN_URI ?? 'https://oauth2.googleapis.com/token',
+    });
+    return new FirestoreRest(env.FIRESTORE_PROJECT_ID, env.FIRESTORE_DATABASE_ID ?? '(default)', saJson);
+  }
+  return mockStore;
+}
+
+function toBase64Url(input: ArrayBuffer | Uint8Array): string {
+  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+export async function signLocalJwt(sub: string, secret: string, ttlSeconds = 86400): Promise<string> {
+  const header = toBase64Url(new TextEncoder().encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' })));
+  const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+  const body = toBase64Url(new TextEncoder().encode(JSON.stringify({ sub, exp })));
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${header}.${body}`));
+  return `${header}.${body}.${toBase64Url(sig)}`;
 }
 
 function fromBase64Url(input: string): Uint8Array<ArrayBuffer> {
@@ -65,7 +113,7 @@ export async function requirePlatformAdmin(request: Request, env: AdminEnv): Pro
   }
   const payload = await verifyCoreJwt(token, env.CBC_JWT_SECRET);
   if (!payload) throw serviceError(401, 'UNAUTHORIZED', 'Invalid or expired session');
-  const db = new FirestoreRest(env.FIRESTORE_PROJECT_ID, env.FIRESTORE_DATABASE_ID ?? '(default)', env.GOOGLE_SERVICE_ACCOUNT_JSON);
+  const db = getStore(env);
   const user = await db.getDocument('users', payload.sub);
   if (!user || user.isPlatformAdmin !== true) {
     throw serviceError(403, 'FORBIDDEN', 'Platform administrator access required');

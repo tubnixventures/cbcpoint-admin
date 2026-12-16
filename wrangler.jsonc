@@ -1,17 +1,26 @@
 {
 	"name": "cbcpoint-admin",
-	"compatibility_date": "2025-05-01",
+	"compatibility_date": "2026-12-11",
 	"main": "server/index.ts",
 	"assets": {
 		"directory": "./dist",
-		"not_found_handling": "single-page-application",
+		"not_found_handling": "single-page-application"
 	},
 	"observability": {
 		"enabled": true
 	},
 	"vars": {
 		"ENVIRONMENT": "production",
+		"FIRESTORE_PROJECT_ID": "cbcpoint",
 		"FIRESTORE_DATABASE_ID": "(default)",
+		"FIRESTORE_CLIENT_EMAIL": "cbcpoint1@cbcpoint.iam.gserviceaccount.com",
+		"FIRESTORE_CLIENT_ID": "100489105507187674985",
+		"FIRESTORE_PRIVATE_KEY_ID": "a3a0eb23654b7da8b1cfaa5efbf92ffe8443073e",
+		"FIRESTORE_TOKEN_URI": "https://oauth2.googleapis.com/token",
+		"FIRESTORE_AUTH_URI": "https://accounts.google.com/o/oauth2/auth",
+		"FIRESTORE_AUTH_PROVIDER_X509_CERT_URL": "https://www.googleapis.com/oauth2/v1/certs",
+		"FIRESTORE_CLIENT_X509_CERT_URL": "https://www.googleapis.com/robot/v1/metadata/x509/cbcpoint1%40cbcpoint.iam.gserviceaccount.com",
+		"FIRESTORE_UNIVERSE_DOMAIN": "googleapis.com",
 		"DOMAINS_API_BASE_URL": "https://domains.cbcpoint.co.ke"
 	}
 }
