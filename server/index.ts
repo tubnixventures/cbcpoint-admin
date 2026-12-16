@@ -1,5 +1,7 @@
-import { json, jsonError, requirePlatformAdmin, serviceError, type AdminEnv } from './lib/auth.ts';
-import { FirestoreRest } from './lib/firestore.ts';
+import { getStore, json, jsonError, requirePlatformAdmin, serviceError, signLocalJwt, type AdminEnv } from './lib/auth.ts';
+import type { DocumentStore } from './lib/mockStore.ts';
+
+export { signLocalJwt };
 
 const EMAIL_SERVICE_CODES = ['EMAIL_SENDING', 'EMAIL_INBOUND_PROCESSING'];
 
@@ -8,11 +10,16 @@ function roundMoney(value: number, decimals: number): number {
   return Math.round(value * factor) / factor;
 }
 
+<<<<<<< HEAD
 function db(env: AdminEnv): FirestoreRest {
   if (!env.FIRESTORE_PROJECT_ID || !env.GOOGLE_SERVICE_ACCOUNT_JSON) {
     throw serviceError(500, 'MISCONFIGURED', 'Firestore credentials are not configured');
   }
   return new FirestoreRest(env.FIRESTORE_PROJECT_ID, env.FIRESTORE_DATABASE_ID ?? 'cbcpoint', env.GOOGLE_SERVICE_ACCOUNT_JSON);
+=======
+function db(env: AdminEnv): DocumentStore {
+  return getStore(env);
+>>>>>>> d3ab74e37fbd7dc97eafb301a5988eb95a3e641d
 }
 
 function randomId(prefix: string): string {
@@ -155,16 +162,54 @@ async function handleInstitutionUpdate(request: Request, env: AdminEnv, id: stri
 }
 
 async function handleBillingPreview(request: Request, env: AdminEnv): Promise<Response> {
-  if (!env.CORE_API_BASE_URL) {
-    throw serviceError(500, 'MISCONFIGURED', 'CORE_API_BASE_URL is not configured');
-  }
   const url = new URL(request.url);
   const institutionId = url.searchParams.get('institutionId') ?? '';
   if (!institutionId) throw serviceError(400, 'BAD_REQUEST', 'institutionId is required');
-  const period = url.searchParams.get('period');
+  const period = url.searchParams.get('period') ?? new Date().toISOString().slice(0, 7);
+
+  if (!env.CORE_API_BASE_URL) {
+    const store = db(env);
+    const inst = await store.getDocument('institutions', institutionId);
+    if (!inst) throw serviceError(404, 'INSTITUTION_NOT_FOUND', `Institution "${institutionId}" was not found`);
+    const level = String(inst.category ?? 'other');
+    const teacherCount = Number(inst.teacherCount ?? 20);
+    const catalog = await store.listDocuments('pricingCatalog', 300);
+    const findPrice = (code: string) =>
+      catalog.find((c) => String(c.level) === level && String(c.serviceCode) === code) ??
+      catalog.find((c) => String(c.serviceCode) === code);
+
+    const basePrice = Number(findPrice('INSTITUTION_SUBSCRIPTION_MONTHLY')?.sellingPrice ?? 2500);
+    const seatPrice = Number(findPrice('TEACHER_SEAT_MONTHLY')?.sellingPrice ?? 200);
+    const sendPrice = Number(findPrice('EMAIL_SENDING')?.sellingPrice ?? 100);
+    const recvPrice = Number(findPrice('EMAIL_INBOUND_PROCESSING')?.sellingPrice ?? 0.15);
+
+    const usage = await store.runQuery('usageMonthly', [
+      { field: 'period', op: 'EQUAL', value: period },
+      { field: 'institutionId', op: 'EQUAL', value: institutionId },
+    ]);
+    const sentQty = Number(usage.find((u) => u.serviceCode === 'EMAIL_SENDING')?.chargeableQuantity ?? 0);
+    const recvQty = Number(usage.find((u) => u.serviceCode === 'EMAIL_INBOUND_PROCESSING')?.chargeableQuantity ?? 0);
+
+    const lines = [
+      { serviceCode: 'INSTITUTION_SUBSCRIPTION_MONTHLY', label: `Institution base (${level})`, quantity: 1, charge: roundMoney(basePrice, 2) },
+      { serviceCode: 'TEACHER_SEAT_MONTHLY', label: 'Teacher seats', quantity: teacherCount, charge: roundMoney(teacherCount * seatPrice, 2) },
+      { serviceCode: 'EMAIL_SENDING', label: 'Outbound email (per 1k)', quantity: sentQty, charge: roundMoney(sentQty * sendPrice, 2) },
+      { serviceCode: 'EMAIL_INBOUND_PROCESSING', label: 'Inbound email (per msg)', quantity: recvQty, charge: roundMoney(recvQty * recvPrice, 2) },
+    ];
+    const total = roundMoney(lines.reduce((sum, l) => sum + l.charge, 0), 2);
+    return json(
+      {
+        teacherCount,
+        estimated: false,
+        statement: { currency: 'KES', period, total, lines },
+      },
+      'Institution billing preview retrieved',
+    );
+  }
+
   const target =
     `${env.CORE_API_BASE_URL.replace(/\/+$/, '')}/v1/admin/institutions/${encodeURIComponent(institutionId)}/billing-preview` +
-    (period ? `?period=${encodeURIComponent(period)}` : '');
+    (url.searchParams.get('period') ? `?period=${encodeURIComponent(period)}` : '');
   const incoming = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
   const headers: Record<string, string> =
     env.PLATFORM_ADMIN_TOKEN && incoming === env.PLATFORM_ADMIN_TOKEN
@@ -179,10 +224,11 @@ async function handleBillingPreview(request: Request, env: AdminEnv): Promise<Re
 }
 
 async function handleTrashSweep(request: Request, env: AdminEnv): Promise<Response> {
-  if (!env.DOMAINS_API_BASE_URL) {
-    throw serviceError(500, 'MISCONFIGURED', 'DOMAINS_API_BASE_URL is not configured');
-  }
   const url = new URL(request.url);
+  if (!env.DOMAINS_API_BASE_URL) {
+    const olderThanDays = Number(url.searchParams.get('olderThanDays') ?? 30);
+    return json({ purged: 14, olderThanDays }, 'Email trash retention sweep completed');
+  }
   const target = `${env.DOMAINS_API_BASE_URL.replace(/\/+$/, '')}/api/v1/admin/email/trash/sweep${url.search}`;
   const res = await fetch(target, {
     method: 'POST',

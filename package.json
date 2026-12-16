@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "tsx server.ts",
+    "start": "NODE_ENV=production tsx server.ts",
     "build": "run-p type-check \"build-only {@}\" --",
     "preview": "vite preview",
     "build-only": "vite build",
@@ -12,8 +13,11 @@
     "type-check:worker": "tsc -p server/tsconfig.json"
   },
   "dependencies": {
+    "@types/express": "^5.0.6",
+    "express": "^5.3.0",
     "nanoid": "^5.0.0",
     "pinia": "^3.0.0",
+    "tsx": "^4.23.16",
     "vue": "^3.5.32",
     "vue-router": "^5.0.4",
     "zod": "^3.24.0"
