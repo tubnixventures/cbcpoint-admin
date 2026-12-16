@@ -3,23 +3,13 @@ import { mockStore, type DocumentStore } from './mockStore.ts';
 
 export interface AdminEnv {
   ENVIRONMENT?: string;
-  FIRESTORE_PROJECT_ID: string;
+  FIRESTORE_PROJECT_ID?: string;
   FIRESTORE_DATABASE_ID?: string;
-  FIRESTORE_CLIENT_EMAIL?: string;
-  FIRESTORE_CLIENT_ID?: string;
-  FIRESTORE_PRIVATE_KEY_ID?: string;
-  FIRESTORE_TOKEN_URI?: string;
-  FIRESTORE_AUTH_URI?: string;
-  FIRESTORE_AUTH_PROVIDER_X509_CERT_URL?: string;
-  FIRESTORE_CLIENT_X509_CERT_URL?: string;
-  FIRESTORE_UNIVERSE_DOMAIN?: string;
-  GOOGLE_SERVICE_ACCOUNT_JSON: string;
-<<<<<<< HEAD
-  JWT_SECRET: string;
-=======
+  GOOGLE_SERVICE_ACCOUNT_EMAIL?: string;
   GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY?: string;
-  CBC_JWT_SECRET: string;
->>>>>>> d3ab74e37fbd7dc97eafb301a5988eb95a3e641d
+  FIRESTORE_CLIENT_EMAIL?: string;
+  FIRESTORE_TOKEN_URI?: string;
+  JWT_SECRET: string;
   PLATFORM_ADMIN_TOKEN?: string;
   DOMAINS_API_BASE_URL?: string;
   CORE_API_BASE_URL?: string;
@@ -31,16 +21,17 @@ export interface AdminIdentity {
 }
 
 export function getStore(env: AdminEnv): DocumentStore {
-  if (env.FIRESTORE_PROJECT_ID && env.GOOGLE_SERVICE_ACCOUNT_JSON) {
-    return new FirestoreRest(env.FIRESTORE_PROJECT_ID, env.FIRESTORE_DATABASE_ID ?? '(default)', env.GOOGLE_SERVICE_ACCOUNT_JSON);
-  }
-  if (env.FIRESTORE_PROJECT_ID && env.FIRESTORE_CLIENT_EMAIL && env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY) {
+  const clientEmail = env.GOOGLE_SERVICE_ACCOUNT_EMAIL ?? env.FIRESTORE_CLIENT_EMAIL;
+  if (env.FIRESTORE_PROJECT_ID && clientEmail && env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY) {
     const saJson = JSON.stringify({
-      client_email: env.FIRESTORE_CLIENT_EMAIL,
+      client_email: clientEmail,
       private_key: env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY.replace(/\\n/g, '\n'),
       token_uri: env.FIRESTORE_TOKEN_URI ?? 'https://oauth2.googleapis.com/token',
     });
-    return new FirestoreRest(env.FIRESTORE_PROJECT_ID, env.FIRESTORE_DATABASE_ID ?? '(default)', saJson);
+    return new FirestoreRest(env.FIRESTORE_PROJECT_ID, env.FIRESTORE_DATABASE_ID ?? 'cbcpoint', saJson);
+  }
+  if (env.ENVIRONMENT === 'production') {
+    throw serviceError(500, 'MISCONFIGURED', 'Firestore project, service account email, and private key are required');
   }
   return mockStore;
 }
@@ -117,11 +108,7 @@ export async function requirePlatformAdmin(request: Request, env: AdminEnv): Pro
   }
   const payload = await verifyCoreJwt(token, env.JWT_SECRET);
   if (!payload) throw serviceError(401, 'UNAUTHORIZED', 'Invalid or expired session');
-<<<<<<< HEAD
-  const db = new FirestoreRest(env.FIRESTORE_PROJECT_ID, env.FIRESTORE_DATABASE_ID ?? 'cbcpoint', env.GOOGLE_SERVICE_ACCOUNT_JSON);
-=======
   const db = getStore(env);
->>>>>>> d3ab74e37fbd7dc97eafb301a5988eb95a3e641d
   const user = await db.getDocument('users', payload.sub);
   if (!user || user.isPlatformAdmin !== true) {
     throw serviceError(403, 'FORBIDDEN', 'Platform administrator access required');

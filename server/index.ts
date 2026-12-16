@@ -10,16 +10,8 @@ function roundMoney(value: number, decimals: number): number {
   return Math.round(value * factor) / factor;
 }
 
-<<<<<<< HEAD
-function db(env: AdminEnv): FirestoreRest {
-  if (!env.FIRESTORE_PROJECT_ID || !env.GOOGLE_SERVICE_ACCOUNT_JSON) {
-    throw serviceError(500, 'MISCONFIGURED', 'Firestore credentials are not configured');
-  }
-  return new FirestoreRest(env.FIRESTORE_PROJECT_ID, env.FIRESTORE_DATABASE_ID ?? 'cbcpoint', env.GOOGLE_SERVICE_ACCOUNT_JSON);
-=======
 function db(env: AdminEnv): DocumentStore {
   return getStore(env);
->>>>>>> d3ab74e37fbd7dc97eafb301a5988eb95a3e641d
 }
 
 function randomId(prefix: string): string {

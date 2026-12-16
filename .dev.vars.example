@@ -1,21 +1,8 @@
-# Local admin worker config (wrangler dev reads .dev.vars).
-<<<<<<< HEAD
-FIRESTORE_PROJECT_ID=
-FIRESTORE_DATABASE_ID=cbcpoint
-GOOGLE_SERVICE_ACCOUNT_JSON=
-JWT_SECRET=
-=======
-# Non-secret vars are already in wrangler.jsonc; keep only secrets here (and in `wrangler secret put`).
-
-# Secrets (required for production Firestore + Auth)
+# Local admin Worker secrets (Wrangler reads .dev.vars).
 GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY=
-CBC_JWT_SECRET=
->>>>>>> d3ab74e37fbd7dc97eafb301a5988eb95a3e641d
+JWT_SECRET=
 PLATFORM_ADMIN_TOKEN=
 
-# Optional full-JSON fallback instead of GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY
-# GOOGLE_SERVICE_ACCOUNT_JSON=
-
-# Local upstream service overrides
+# Optional local upstream service overrides
 DOMAINS_API_BASE_URL=http://127.0.0.1:3001
 CORE_API_BASE_URL=http://127.0.0.1:8787

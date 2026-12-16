@@ -6,24 +6,17 @@ import type { AdminEnv } from './server/lib/auth.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT ?? 3000);
-const LOCAL_DEV_SECRET = process.env.CBC_JWT_SECRET || 'cbcpoint-local-dev-secret';
+const LOCAL_DEV_SECRET = process.env.JWT_SECRET || 'cbcpoint-local-dev-secret';
 
 function buildEnv(): AdminEnv {
   return {
     ENVIRONMENT: process.env.ENVIRONMENT,
     FIRESTORE_PROJECT_ID: process.env.FIRESTORE_PROJECT_ID ?? '',
-    FIRESTORE_DATABASE_ID: process.env.FIRESTORE_DATABASE_ID ?? '(default)',
-    FIRESTORE_CLIENT_EMAIL: process.env.FIRESTORE_CLIENT_EMAIL,
-    FIRESTORE_CLIENT_ID: process.env.FIRESTORE_CLIENT_ID,
-    FIRESTORE_PRIVATE_KEY_ID: process.env.FIRESTORE_PRIVATE_KEY_ID,
+    FIRESTORE_DATABASE_ID: process.env.FIRESTORE_DATABASE_ID ?? 'cbcpoint',
+    GOOGLE_SERVICE_ACCOUNT_EMAIL: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL ?? process.env.FIRESTORE_CLIENT_EMAIL,
     FIRESTORE_TOKEN_URI: process.env.FIRESTORE_TOKEN_URI,
-    FIRESTORE_AUTH_URI: process.env.FIRESTORE_AUTH_URI,
-    FIRESTORE_AUTH_PROVIDER_X509_CERT_URL: process.env.FIRESTORE_AUTH_PROVIDER_X509_CERT_URL,
-    FIRESTORE_CLIENT_X509_CERT_URL: process.env.FIRESTORE_CLIENT_X509_CERT_URL,
-    FIRESTORE_UNIVERSE_DOMAIN: process.env.FIRESTORE_UNIVERSE_DOMAIN,
-    GOOGLE_SERVICE_ACCOUNT_JSON: process.env.GOOGLE_SERVICE_ACCOUNT_JSON ?? '',
     GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY,
-    CBC_JWT_SECRET: LOCAL_DEV_SECRET,
+    JWT_SECRET: LOCAL_DEV_SECRET,
     PLATFORM_ADMIN_TOKEN: process.env.PLATFORM_ADMIN_TOKEN,
     DOMAINS_API_BASE_URL: process.env.DOMAINS_API_BASE_URL,
     CORE_API_BASE_URL: process.env.CORE_API_BASE_URL,
@@ -104,7 +97,7 @@ async function startServer() {
         });
         return;
       }
-      const accessToken = await signLocalJwt('admin_demo', env.CBC_JWT_SECRET);
+      const accessToken = await signLocalJwt('admin_demo', env.JWT_SECRET);
       res.status(200).json({
         success: true,
         message: 'Signed in (local demo mode)',
