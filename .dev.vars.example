@@ -1,6 +1,7 @@
 # Local admin Worker secrets (Wrangler reads .dev.vars).
 GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY=
 JWT_SECRET=
+ADMIN_JWT_SECRET=
 PLATFORM_ADMIN_TOKEN=
 
 # Optional local upstream service overrides

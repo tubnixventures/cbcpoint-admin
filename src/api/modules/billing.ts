@@ -11,6 +11,12 @@ export const coreApi = {
 }
 
 export const billingApi = {
+  createAdminSession: (coreAccessToken: string) =>
+    adminFetch<{ accessToken: string; expiresIn: number; isPlatformAdmin: boolean }>('/api/auth/session', {
+      method: 'POST',
+      token: coreAccessToken,
+      noAuthRedirect: true,
+    }),
   me: () => adminFetch<{ userId: string; isPlatformAdmin: boolean }>('/api/me'),
   pricing: (category?: string, level?: string) =>
     adminFetch<Record<string, unknown>[]>('/api/pricing', { query: { category, level } }),

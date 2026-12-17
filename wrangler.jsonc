@@ -14,12 +14,23 @@
 		"FIRESTORE_PROJECT_ID": "cbcpoint",
 		"FIRESTORE_DATABASE_ID": "cbcpoint",
 		"GOOGLE_SERVICE_ACCOUNT_EMAIL": "cbcpoint1@cbcpoint.iam.gserviceaccount.com",
+		"GOOGLE_SERVICE_ACCOUNT_CLIENT_ID": "100489105507187674985",
+		"GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY_ID": "a3a0eb23654b7da8b1cfaa5efbf92ffe8443073e",
+		"GOOGLE_SERVICE_ACCOUNT_AUTH_URI": "https://accounts.google.com/o/oauth2/auth",
 		"FIRESTORE_TOKEN_URI": "https://oauth2.googleapis.com/token",
+		"GOOGLE_SERVICE_ACCOUNT_AUTH_PROVIDER_CERT_URL": "https://www.googleapis.com/oauth2/v1/certs",
+		"GOOGLE_SERVICE_ACCOUNT_CLIENT_CERT_URL": "https://www.googleapis.com/robot/v1/metadata/x509/cbcpoint1%40cbcpoint.iam.gserviceaccount.com",
+		"GOOGLE_SERVICE_ACCOUNT_UNIVERSE_DOMAIN": "googleapis.com",
 		"DOMAINS_API_BASE_URL": "https://cbcpoint-domains.tubnixventures.workers.dev",
 		"CORE_API_BASE_URL": "https://cbcpoint.tubnixventures.workers.dev"
 	}
-	// Required Worker secrets (set with `npx wrangler secret put NAME`):
-	// GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY
-	// JWT_SECRET (same value as cbcpoint)
-	// Optional: PLATFORM_ADMIN_TOKEN
+	// ---------------------------------------------------------------------------
+	// REQUIRED SECRETS — place each with: npx wrangler secret put NAME
+	// (Keep these commented: wrangler has no secrets field in this file, so do
+	// not uncomment them into "vars". Every "vars" entry above is read by code.)
+	// "GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY": "", // service-account PEM (\\n-escaped)
+	// "JWT_SECRET": "", // MUST match core: validates incoming login tokens
+	// "ADMIN_JWT_SECRET": "", // independently generated; signs short-lived admin sessions
+	// OPTIONAL SECRETS — only when enabling the noted integration:
+	// "PLATFORM_ADMIN_TOKEN": "", // random 32-byte hex; MUST match core; break-glass admin
 }

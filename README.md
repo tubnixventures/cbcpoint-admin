@@ -21,8 +21,10 @@ npm run build && npx wrangler deploy
 Set the same `FIRESTORE_PROJECT_ID`, `FIRESTORE_DATABASE_ID=cbcpoint`,
 `GOOGLE_SERVICE_ACCOUNT_EMAIL`, and `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY` as the
 other CBCPoint backends. The private key is the only Firestore credential secret.
-`JWT_SECRET` must equal the core
-backend's `JWT_SECRET` so platform-owner logins verify.
+`JWT_SECRET` must equal the core backend's `JWT_SECRET` so the admin Worker can
+verify platform-owner logins. After checking the user is a platform admin, the
+Worker exchanges that login for a short-lived admin session signed with its own
+`ADMIN_JWT_SECRET`.
 
 ## API (`server/`, zero dependencies)
 

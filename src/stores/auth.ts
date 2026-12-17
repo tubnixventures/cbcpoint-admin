@@ -24,8 +24,9 @@ export const useAdminAuthStore = defineStore('adminAuth', () => {
     error.value = null
     try {
       const res = await coreApi.login({ email, password })
-      accessToken.value = res.accessToken
-      localStorage.setItem(TOKEN_KEY, res.accessToken)
+      const session = await billingApi.createAdminSession(res.accessToken)
+      accessToken.value = session.accessToken
+      localStorage.setItem(TOKEN_KEY, session.accessToken)
       const me = await billingApi.me()
       isPlatformAdmin.value = me.isPlatformAdmin
       if (!me.isPlatformAdmin) {

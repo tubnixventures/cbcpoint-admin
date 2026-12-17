@@ -47,6 +47,7 @@ export interface ApiRequestOptions {
   body?: unknown
   auth?: boolean
   noAuthRedirect?: boolean
+  token?: string
 }
 
 async function request<T>(base: string, path: string, opts: ApiRequestOptions): Promise<T> {
@@ -61,12 +62,12 @@ async function request<T>(base: string, path: string, opts: ApiRequestOptions): 
   }
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json'
   if (opts.auth !== false) {
-    const token = tokenGetter()
+    const token = opts.token ?? tokenGetter()
     if (token) headers.Authorization = `Bearer ${token}`
   }
   let res: Response
   try {
-    res = await fetch(url.pathname + url.search, {
+    res = await fetch(url.toString(), {
       method,
       headers,
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
@@ -91,7 +92,9 @@ async function request<T>(base: string, path: string, opts: ApiRequestOptions): 
 
 /** Core backend (`/v1/*`) — platform-owner login. */
 export function coreFetch<T = unknown>(path: string, opts: ApiRequestOptions = {}): Promise<T> {
-  const base = ((import.meta.env.VITE_CORE_API_BASE_URL as string | undefined) ?? '').replace(/\/+$/, '')
+  const base =
+    ((import.meta.env.VITE_CORE_API_BASE_URL as string | undefined) ?? '').replace(/\/+$/, '') ||
+    (import.meta.env.DEV ? '' : 'https://cbcpoint.tubnixventures.workers.dev')
   return request<T>(base, path, opts)
 }
 

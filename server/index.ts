@@ -1,4 +1,4 @@
-import { getStore, json, jsonError, requirePlatformAdmin, serviceError, signLocalJwt, type AdminEnv } from './lib/auth.ts';
+import { exchangeCoreLoginForAdminSession, getStore, json, jsonError, requirePlatformAdmin, serviceError, signLocalJwt, type AdminEnv } from './lib/auth.ts';
 import type { DocumentStore } from './lib/mockStore.ts';
 
 export { signLocalJwt };
@@ -164,16 +164,26 @@ async function handleBillingPreview(request: Request, env: AdminEnv): Promise<Re
     const inst = await store.getDocument('institutions', institutionId);
     if (!inst) throw serviceError(404, 'INSTITUTION_NOT_FOUND', `Institution "${institutionId}" was not found`);
     const level = String(inst.category ?? 'other');
-    const teacherCount = Number(inst.teacherCount ?? 20);
+    const teacherCount = Number(inst.teacherCount ?? 0);
     const catalog = await store.listDocuments('pricingCatalog', 300);
+    if (catalog.length === 0) {
+      throw serviceError(503, 'PRICING_NOT_CONFIGURED', 'Pricing catalog is empty; configure pricing before previewing bills');
+    }
     const findPrice = (code: string) =>
       catalog.find((c) => String(c.level) === level && String(c.serviceCode) === code) ??
       catalog.find((c) => String(c.serviceCode) === code);
 
-    const basePrice = Number(findPrice('INSTITUTION_SUBSCRIPTION_MONTHLY')?.sellingPrice ?? 2500);
-    const seatPrice = Number(findPrice('TEACHER_SEAT_MONTHLY')?.sellingPrice ?? 200);
-    const sendPrice = Number(findPrice('EMAIL_SENDING')?.sellingPrice ?? 100);
-    const recvPrice = Number(findPrice('EMAIL_INBOUND_PROCESSING')?.sellingPrice ?? 0.15);
+    const priceOf = (code: string): number => {
+      const value = Number(findPrice(code)?.sellingPrice);
+      if (!Number.isFinite(value)) {
+        throw serviceError(503, 'PRICING_NOT_CONFIGURED', `Pricing catalog has no selling price for ${code}`);
+      }
+      return value;
+    };
+    const basePrice = priceOf('INSTITUTION_SUBSCRIPTION_MONTHLY');
+    const seatPrice = priceOf('TEACHER_SEAT_MONTHLY');
+    const sendPrice = priceOf('EMAIL_SENDING');
+    const recvPrice = priceOf('EMAIL_INBOUND_PROCESSING');
 
     const usage = await store.runQuery('usageMonthly', [
       { field: 'period', op: 'EQUAL', value: period },
@@ -218,8 +228,7 @@ async function handleBillingPreview(request: Request, env: AdminEnv): Promise<Re
 async function handleTrashSweep(request: Request, env: AdminEnv): Promise<Response> {
   const url = new URL(request.url);
   if (!env.DOMAINS_API_BASE_URL) {
-    const olderThanDays = Number(url.searchParams.get('olderThanDays') ?? 30);
-    return json({ purged: 14, olderThanDays }, 'Email trash retention sweep completed');
+    throw serviceError(503, 'UPSTREAM_NOT_CONFIGURED', 'DOMAINS_API_BASE_URL is not configured; cannot run the trash sweep');
   }
   const target = `${env.DOMAINS_API_BASE_URL.replace(/\/+$/, '')}/api/v1/admin/email/trash/sweep${url.search}`;
   const res = await fetch(target, {
@@ -237,6 +246,9 @@ export default {
   async fetch(request: Request, env: AdminEnv): Promise<Response> {
     const url = new URL(request.url);
     try {
+      if (url.pathname === '/api/auth/session' && request.method === 'POST') {
+        return await exchangeCoreLoginForAdminSession(request, env);
+      }
       if (url.pathname === '/api/me' && request.method === 'GET') {
         const identity = await requirePlatformAdmin(request, env);
         return json(identity, 'Admin identity verified');

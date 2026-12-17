@@ -10,6 +10,7 @@ export interface AdminEnv {
   FIRESTORE_CLIENT_EMAIL?: string;
   FIRESTORE_TOKEN_URI?: string;
   JWT_SECRET: string;
+  ADMIN_JWT_SECRET: string;
   PLATFORM_ADMIN_TOKEN?: string;
   DOMAINS_API_BASE_URL?: string;
   CORE_API_BASE_URL?: string;
@@ -106,14 +107,29 @@ export async function requirePlatformAdmin(request: Request, env: AdminEnv): Pro
   if (env.PLATFORM_ADMIN_TOKEN && token === env.PLATFORM_ADMIN_TOKEN) {
     return { userId: 'platform-token', isPlatformAdmin: true };
   }
-  const payload = await verifyCoreJwt(token, env.JWT_SECRET);
+  const payload = await verifyCoreJwt(token, env.ADMIN_JWT_SECRET);
   if (!payload) throw serviceError(401, 'UNAUTHORIZED', 'Invalid or expired session');
+  return assertPlatformAdmin(payload.sub, env);
+}
+
+async function assertPlatformAdmin(userId: string, env: AdminEnv): Promise<AdminIdentity> {
   const db = getStore(env);
-  const user = await db.getDocument('users', payload.sub);
+  const user = await db.getDocument('users', userId);
   if (!user || user.isPlatformAdmin !== true) {
     throw serviceError(403, 'FORBIDDEN', 'Platform administrator access required');
   }
-  return { userId: payload.sub, isPlatformAdmin: true };
+  return { userId, isPlatformAdmin: true };
+}
+
+export async function exchangeCoreLoginForAdminSession(request: Request, env: AdminEnv): Promise<Response> {
+  const header = request.headers.get('authorization') ?? '';
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  if (!token) throw serviceError(401, 'UNAUTHORIZED', 'Missing CBCPoint login token');
+  const payload = await verifyCoreJwt(token, env.JWT_SECRET);
+  if (!payload) throw serviceError(401, 'UNAUTHORIZED', 'Invalid or expired CBCPoint login');
+  const identity = await assertPlatformAdmin(payload.sub, env);
+  const accessToken = await signLocalJwt(identity.userId, env.ADMIN_JWT_SECRET, 3600);
+  return json({ accessToken, expiresIn: 3600, isPlatformAdmin: true }, 'Admin session created');
 }
 
 export function serviceError(status: number, code: string, message: string): Error & { status: number; code: string } {

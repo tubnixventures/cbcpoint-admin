@@ -1,7 +1,7 @@
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import worker, { signLocalJwt } from './server/index.ts';
+import worker from './server/index.ts';
 import type { AdminEnv } from './server/lib/auth.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -17,6 +17,7 @@ function buildEnv(): AdminEnv {
     FIRESTORE_TOKEN_URI: process.env.FIRESTORE_TOKEN_URI,
     GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY,
     JWT_SECRET: LOCAL_DEV_SECRET,
+    ADMIN_JWT_SECRET: process.env.ADMIN_JWT_SECRET ?? LOCAL_DEV_SECRET,
     PLATFORM_ADMIN_TOKEN: process.env.PLATFORM_ADMIN_TOKEN,
     DOMAINS_API_BASE_URL: process.env.DOMAINS_API_BASE_URL,
     CORE_API_BASE_URL: process.env.CORE_API_BASE_URL,
@@ -75,43 +76,14 @@ async function startServer() {
       }
     }
 
-    if (req.path === '/auth/login' && req.method === 'POST') {
-      let parsed: { email?: unknown; password?: unknown } = {};
-      try {
-        parsed = rawBody ? (JSON.parse(rawBody.toString('utf8')) as { email?: unknown; password?: unknown }) : {};
-      } catch {
-        res.status(400).json({
-          success: false,
-          message: 'Invalid JSON request body',
-          error: { code: 'BAD_REQUEST', details: [] },
-        });
-        return;
-      }
-      const email = typeof parsed.email === 'string' ? parsed.email.trim() : '';
-      const password = typeof parsed.password === 'string' ? parsed.password : '';
-      if (!email || !password) {
-        res.status(400).json({
-          success: false,
-          message: 'Email and password are required',
-          error: { code: 'BAD_REQUEST', details: [] },
-        });
-        return;
-      }
-      const accessToken = await signLocalJwt('admin_demo', env.JWT_SECRET);
-      res.status(200).json({
-        success: true,
-        message: 'Signed in (local demo mode)',
-        data: { accessToken, refreshToken: 'local-demo-refresh' },
-        meta: { mode: 'local' },
-      });
-      return;
-    }
-
-    res.status(404).json({
+    // No CORE_API_BASE_URL is configured, so there is no real core backend to
+    // authenticate against. Fail closed instead of minting a demo session.
+    res.status(503).json({
       success: false,
-      message: 'Unknown core endpoint',
-      error: { code: 'NOT_FOUND', details: [] },
+      message: 'Core API is not configured for local admin runs (set CORE_API_BASE_URL)',
+      error: { code: 'UPSTREAM_NOT_CONFIGURED', details: [] },
     });
+    return;
   });
 
   // Admin worker `/api/*` routes
