@@ -242,8 +242,7 @@ async function handleTrashSweep(request: Request, env: AdminEnv): Promise<Respon
   return json(body.data, 'Email trash retention sweep completed');
 }
 
-export default {
-  async fetch(request: Request, env: AdminEnv): Promise<Response> {
+async function handleAdminRequest(request: Request, env: AdminEnv): Promise<Response> {
     const url = new URL(request.url);
     try {
       if (url.pathname === '/api/auth/session' && request.method === 'POST') {
@@ -291,5 +290,26 @@ export default {
     } catch (err) {
       return jsonError(err);
     }
+}
+
+export default {
+  async fetch(request: Request, env: AdminEnv): Promise<Response> {
+    const origin = request.headers.get('Origin');
+    const response = request.method === 'OPTIONS'
+      ? new Response(null, { status: 204 })
+      : await handleAdminRequest(request, env);
+
+    if (!origin) return response;
+    const headers = new Headers(response.headers);
+    headers.set('Access-Control-Allow-Origin', origin);
+    headers.set('Access-Control-Allow-Credentials', 'true');
+    headers.set('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Request-Id, X-Requested-With');
+    headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+    headers.set('Vary', 'Origin');
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
   },
 };
