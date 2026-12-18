@@ -9,6 +9,8 @@ import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiAlert from '@/components/ui/UiAlert.vue'
+import UiSelect from '@/components/ui/UiSelect.vue'
+import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 
 const ui = useUiStore()
 
@@ -74,10 +76,9 @@ function lines(): Record<string, unknown>[] {
         :rows="(list.data.value ?? []) as unknown as Record<string, unknown>[]"
         :loading="list.loading.value" empty-text="No schools found.">
         <template #cell-category="{ row }">
-          <select :value="String(row.category ?? 'other')" class="input"
-            @change="changeCategory(String(row.id), ($event.target as HTMLSelectElement).value)">
-            <option v-for="[value, label] in LEVELS" :key="value" :value="value">{{ label }}</option>
-          </select>
+          <UiSelect :model-value="String(row.category ?? 'other')"
+            :options="LEVELS.map(([value, label]) => ({ value, label }))"
+            @update:model-value="changeCategory(String(row.id), $event)" />
         </template>
         <template #cell-verificationStatus="{ value }">
           <UiBadge :tone="String(value) === 'verified' ? 'green' : 'amber'">{{ value }}</UiBadge>
@@ -89,7 +90,7 @@ function lines(): Record<string, unknown>[] {
     </UiCard>
     <UiModal v-if="previewSchool && (preview || previewLoading)" :title="`Monthly bill · ${previewSchool}`"
       @close="previewSchool = ''">
-      <div v-if="previewLoading" class="py-6 text-center text-sm text-slate-400">Loading bill…</div>
+      <UiSkeleton v-if="previewLoading" :lines="5" />
       <div v-else-if="preview">
         <UiAlert v-if="preview.estimated" tone="info">
           Live email usage is unavailable — showing base + teacher seats only.

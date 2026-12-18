@@ -22,6 +22,8 @@ export const billingApi = {
     adminFetch<Record<string, unknown>[]>('/api/pricing', { query: { category, level } }),
   updatePricing: (id: string, body: Record<string, unknown>) =>
     adminFetch<Record<string, unknown>>(`/api/pricing/${id}`, { method: 'PATCH', body }),
+  createPricing: (body: Record<string, unknown>) =>
+    adminFetch<Record<string, unknown>>('/api/pricing', { method: 'POST', body }),
   pricingHistory: (serviceCode?: string) =>
     adminFetch<Record<string, unknown>[]>('/api/pricing/history', { query: { serviceCode } }),
   emailUsage: (period: string, institutionId?: string) =>

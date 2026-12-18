@@ -18,9 +18,6 @@
 		"GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY_ID": "a3a0eb23654b7da8b1cfaa5efbf92ffe8443073e",
 		"GOOGLE_SERVICE_ACCOUNT_AUTH_URI": "https://accounts.google.com/o/oauth2/auth",
 		"FIRESTORE_TOKEN_URI": "https://oauth2.googleapis.com/token",
-		"GOOGLE_SERVICE_ACCOUNT_AUTH_PROVIDER_CERT_URL": "https://www.googleapis.com/oauth2/v1/certs",
-		"GOOGLE_SERVICE_ACCOUNT_CLIENT_CERT_URL": "https://www.googleapis.com/robot/v1/metadata/x509/cbcpoint1%40cbcpoint.iam.gserviceaccount.com",
-		"GOOGLE_SERVICE_ACCOUNT_UNIVERSE_DOMAIN": "googleapis.com",
 		"DOMAINS_API_BASE_URL": "https://cbcpoint-domains.tubnixventures.workers.dev",
 		"CORE_API_BASE_URL": "https://cbcpoint.tubnixventures.workers.dev"
 	}

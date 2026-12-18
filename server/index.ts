@@ -70,6 +70,55 @@ async function handlePricingUpdate(request: Request, env: AdminEnv, id: string):
   return json(updated, 'Pricing updated');
 }
 
+async function handlePricingCreate(request: Request, env: AdminEnv): Promise<Response> {
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body) throw serviceError(400, 'BAD_REQUEST', 'Provide a JSON body');
+  const level = typeof body.level === 'string' ? body.level.trim() : '';
+  const serviceCode = typeof body.serviceCode === 'string' ? body.serviceCode.trim() : '';
+  const serviceName = typeof body.serviceName === 'string' ? body.serviceName.trim() : '';
+  const category = body.category === 'email' ? 'email' : 'subscription';
+  const sellingPrice = Number(body.sellingPrice);
+  if (!level || !serviceCode || !serviceName) {
+    throw serviceError(400, 'BAD_REQUEST', 'level, serviceCode, and serviceName are required');
+  }
+  if (!Number.isFinite(sellingPrice) || sellingPrice < 0) {
+    throw serviceError(400, 'BAD_REQUEST', 'sellingPrice must be a non-negative number');
+  }
+  const id = `${level}_${serviceCode}`.toLowerCase();
+  const store = db(env);
+  const existing = await store.getDocument('pricingCatalog', id);
+  if (existing) throw serviceError(409, 'PRICING_EXISTS', `Price "${id}" already exists; update it instead`);
+  const now = new Date().toISOString();
+  const row = {
+    id,
+    category,
+    level,
+    serviceCode,
+    serviceName,
+    sellingPrice: roundMoney(sellingPrice, 2),
+    overagePrice: roundMoney(sellingPrice, 4),
+    providerCost: 0,
+    customerCurrency: 'KES',
+    pricingVersion: 1,
+    active: true,
+    updatedAt: now,
+  };
+  await store.createDocument('pricingCatalog', id, row);
+  const historyId = randomId('prh');
+  await store.createDocument('pricingHistory', historyId, {
+    id: historyId,
+    pricingId: id,
+    serviceCode,
+    pricingVersion: 1,
+    action: 'created',
+    reason:
+      typeof body.reason === 'string' && body.reason ? body.reason : 'Admin set the initial price',
+    snapshot: row,
+    changedAt: now,
+  });
+  return json(row, 'Price created', 201);
+}
+
 async function handlePricingHistory(request: Request, env: AdminEnv): Promise<Response> {
   const url = new URL(request.url);
   const serviceCode = url.searchParams.get('serviceCode');
@@ -255,6 +304,10 @@ async function handleAdminRequest(request: Request, env: AdminEnv): Promise<Resp
       if (url.pathname === '/api/pricing' && request.method === 'GET') {
         await requirePlatformAdmin(request, env);
         return handlePricingList(request, env);
+      }
+      if (url.pathname === '/api/pricing' && request.method === 'POST') {
+        await requirePlatformAdmin(request, env);
+        return handlePricingCreate(request, env);
       }
       const pricingMatch = url.pathname.match(/^\/api\/pricing\/([^/]+)$/);
       if (pricingMatch && request.method === 'PATCH') {

@@ -60,7 +60,8 @@ export async function signLocalJwt(sub: string, secret: string, ttlSeconds = 864
 }
 
 function fromBase64Url(input: string): Uint8Array<ArrayBuffer> {
-  const padded = input.replace(/-/g, '+').replace(/_/g, '/');
+  let padded = input.replace(/-/g, '+').replace(/_/g, '/');
+  while (padded.length % 4 !== 0) padded += '=';
   const bin = atob(padded);
   const out = new Uint8Array(new ArrayBuffer(bin.length));
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
